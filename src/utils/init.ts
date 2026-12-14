@@ -10,7 +10,7 @@ export const getInitialMountainId = (): MountainId => {
     return 'hallasan'
   }
 
-  const mountainId = new URLSearchParams(window.location.search).get('mountain')
+  const mountainId = getUrlMountainId()
   const isValidMountain = mountains.some((mountain) => mountain.id === mountainId)
   if (isValidMountain) return mountainId as MountainId
 
@@ -19,6 +19,15 @@ export const getInitialMountainId = (): MountainId => {
   if (isPinnedValid) return pinned as MountainId
 
   return 'hallasan'
+}
+
+// 주소에서 산 ID 읽기: /hallasan (검색용 개별 페이지) 또는 예전 방식 ?mountain=hallasan
+export const getUrlMountainId = (): MountainId | null => {
+  if (typeof window === 'undefined') return null
+  const fromPath = window.location.pathname.replace(/^\/+|\/+$/g, '')
+  const fromQuery = new URLSearchParams(window.location.search).get('mountain')
+  const candidate = fromPath || fromQuery
+  return mountains.some((m) => m.id === candidate) ? (candidate as MountainId) : null
 }
 
 export const isPinnedOnLoad = (): boolean => {

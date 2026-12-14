@@ -12,7 +12,7 @@ import { SunIcon, WeatherIcon } from './components/WeatherIcons'
 import { appCopy, localize, type Language } from './i18n'
 import { setMetaContent } from './utils/dom'
 import { getDistanceKm } from './utils/geo'
-import { getInitialLanguage, getInitialMountainId, isPinnedOnLoad, LANGUAGE_STORAGE_KEY, PINNED_MOUNTAIN_KEY } from './utils/init'
+import { getInitialLanguage, getInitialMountainId, getUrlMountainId, isPinnedOnLoad, LANGUAGE_STORAGE_KEY, PINNED_MOUNTAIN_KEY } from './utils/init'
 
 const LANGUAGE_OPTIONS = ['ko', 'en'] as const
 
@@ -20,6 +20,9 @@ function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage)
   const [activeMountainId, setActiveMountainId] = useState<MountainId>(getInitialMountainId)
   const [pinned, setPinned] = useState(isPinnedOnLoad)
+  // 산별 주소(/hallasan)로 들어왔거나 사용자가 산을 고른 경우에만 주소·제목을 그 산으로 바꾼다.
+  // 첫 화면(/)은 검색엔진이 사이트 대표 페이지로 보도록 그대로 둔다.
+  const [onMountainUrl, setOnMountainUrl] = useState(() => getUrlMountainId() !== null)
   const mountainIds = useMemo(() => mountains.map((m) => m.id), [])
   const feedHealth = useFeedHealth(mountainIds)
 
@@ -30,13 +33,21 @@ function App() {
     document.documentElement.lang = language
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language)
 
+    if (!onMountainUrl) return
+
     const mountainName = localize(activeMountain.name, language)
-    const title = `${mountainName} CCTV — MountainEyes`
+    const title = language === 'ko'
+      ? `${mountainName} CCTV 실시간 영상·날씨 — MountainEyes`
+      : `${mountainName} Live CCTV & Weather — MountainEyes`
     const desc = language === 'ko'
       ? `${mountainName} 실시간 CCTV 영상과 날씨를 MountainEyes에서 확인하세요.`
       : `Watch live ${mountainName} CCTV feeds and weather on MountainEyes.`
-    const url = `https://mountaineyes.kr/?mountain=${activeMountain.id}`
+    const url = `https://mountaineyes.kr/${activeMountain.id}`
 
+    if (window.location.pathname !== `/${activeMountain.id}` || window.location.search) {
+      window.history.replaceState(null, '', `/${activeMountain.id}`)
+    }
+    document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]')?.setAttribute('href', url)
     document.title = title
     setMetaContent('meta[name="description"]', desc)
     setMetaContent('meta[property="og:title"]', title)
@@ -44,7 +55,7 @@ function App() {
     setMetaContent('meta[property="og:url"]', url)
     setMetaContent('meta[name="twitter:title"]', title)
     setMetaContent('meta[name="twitter:description"]', desc)
-  }, [activeMountain, language])
+  }, [activeMountain, language, onMountainUrl])
 
   useEffect(() => {
     if (!navigator.geolocation) {
@@ -67,7 +78,8 @@ function App() {
           return
         }
 
-        if (!isPinnedOnLoad()) {
+        // 산별 주소로 들어온 경우엔 그 산을 유지한다
+        if (!isPinnedOnLoad() && getUrlMountainId() === null) {
           setActiveMountainId(nearestMountain.mountainId)
         }
       },
@@ -154,6 +166,7 @@ function App() {
                 mountains={mountains}
                 onChange={(id: MountainId) => {
                   setActiveMountainId(id)
+                  setOnMountainUrl(true)
                   if (pinned) {
                     window.localStorage.setItem(PINNED_MOUNTAIN_KEY, id)
                   }

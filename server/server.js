@@ -134,7 +134,7 @@ app.get('/api/proxy', async (request, response) => {
 })
 
 if (fs.existsSync(distPath)) {
-  app.use(express.static(distPath))
+  app.use(express.static(distPath, { extensions: ['html'] }))
 
   app.get(/.*/, (_, response) => {
     response.sendFile(path.join(distPath, 'index.html'))
