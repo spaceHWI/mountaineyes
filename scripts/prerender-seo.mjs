@@ -40,6 +40,8 @@ const setMeta = (html, attr, key, value) =>
     `$1${esc(value)}$2`,
   )
 
+const footer = '<footer><a href="/about">소개</a> · <a href="/privacy">개인정보처리방침</a></footer>'
+
 const mountainNav = (currentId) =>
   `<nav aria-label="산 목록"><h2>다른 산 CCTV</h2><ul>${mountains
     .filter((m) => m.id !== currentId)
@@ -49,7 +51,7 @@ const mountainNav = (currentId) =>
 // 루트 페이지: 본문에 22개 산 링크를 넣어 크롤러가 개별 페이지를 찾게 한다
 const rootBody = `<main class="seo-fallback"><h1>MountainEyes — 전국 산 CCTV 실시간 모아보기</h1><p>한라산, 설악산, 지리산 등 전국 ${mountains.length}개 산과 세계 ${worldCount}개 산의 실시간 CCTV·웹캠과 현재 날씨를 한곳에서 무료로 볼 수 있습니다.</p><nav aria-label="산 목록"><h2>산별 실시간 CCTV</h2><ul>${mountains
   .map((m) => `<li><a href="/${m.id}">${esc(m.name.ko)} CCTV</a> <small>(${esc(m.region.ko)}, ${feeds.filter((f) => f.mountainId === m.id).length}곳)</small></li>`)
-  .join('')}</ul></nav></main>`
+  .join('')}</ul></nav>${footer}</main>`
 
 const rootHtml = template.replace('<div id="root"></div>', `<div id="root">${rootBody}</div>`)
 writeFileSync(join(DIST, 'index.html'), rootHtml)
@@ -106,14 +108,63 @@ for (const m of mountains) {
 
   const body = `<main class="seo-fallback"><p><a href="/">MountainEyes</a> › ${esc(m.name.ko)}</p><h1>${esc(m.name.ko)} CCTV 실시간 영상</h1><p>${esc(m.description.ko)}</p><h2>${esc(m.name.ko)} CCTV 목록 (${list.length}곳)</h2><ul>${list
     .map((f) => `<li>${esc(f.name.ko)} — ${kindKo[f.kind] ?? ''} · 제공: ${esc(f.provider.ko)}</li>`)
-    .join('')}</ul><p>지역: ${esc(m.region.ko)} · 좌표 ${m.lat}, ${m.lng} · <a href="${esc(m.officialPage)}" rel="noreferrer">공식 정보</a></p>${mountainNav(m.id)}</main>`
+    .join('')}</ul><p>지역: ${esc(m.region.ko)} · 좌표 ${m.lat}, ${m.lng} · <a href="${esc(m.officialPage)}" rel="noreferrer">공식 정보</a></p>${mountainNav(m.id)}${footer}</main>`
   html = html.replace('<div id="root"></div>', `<div id="root">${body}</div>`)
 
   writeFileSync(join(DIST, `${m.id}.html`), html)
 }
 
+const contact = '<h2>문의</h2><p>인스타그램 <a href="https://www.instagram.com/spacehwi/">@spacehwi</a>로 메시지를 보내 주세요.</p>'
+
+function writeInfoPage(id, title, description, content) {
+  const html = `<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>${esc(title)} — MountainEyes</title>
+    <meta name="description" content="${esc(description)}">
+    <link rel="canonical" href="${SITE}/${id}">
+    <link rel="stylesheet" href="/info.css">
+  </head>
+  <body>
+    <main>
+      <a href="/">MountainEyes</a>
+      <h1>${esc(title)}</h1>
+      ${content}
+      ${contact}
+      ${footer}
+    </main>
+  </body>
+</html>`
+  writeFileSync(join(DIST, `${id}.html`), html)
+}
+
+const providers = [...new Set([...feeds, ...worldPicks].map((feed) => feed.provider.ko))]
+  .sort((a, b) => a.localeCompare(b, 'ko'))
+
+writeInfoPage('about', '소개·문의', 'MountainEyes에서 볼 수 있는 산과 CCTV 영상 제공처, 문의 방법을 안내합니다.', `
+      <p>MountainEyes는 전국 ${mountains.length}개 산의 실시간 CCTV와 날씨를 한곳에 모았습니다. 산을 고르면 정상과 진입로의 모습, 기온과 바람을 함께 확인할 수 있습니다. 세계 ${worldCount}개 산의 웹캠도 볼 수 있습니다.</p>
+      <h2 id="mountains">산 목록</h2>
+      <ul>${mountains.map((m) => `<li><a href="/${m.id}">${esc(m.name.ko)}</a></li>`).join('')}</ul>
+      <h2>영상 제공처와 저작권</h2>
+      <p>각 기관과 리조트 등이 공개한 CCTV와 웹캠 영상을 연결해 보여 줍니다. 영상의 저작권은 각 제공처에 있습니다.</p>
+      <ul>${providers.map((name) => `<li>${esc(name)}</li>`).join('')}</ul>`)
+
+writeInfoPage('privacy', '개인정보처리방침', 'MountainEyes의 브라우저 설정 저장, 위치정보 이용, 방문 통계와 맞춤 광고 설정에 대해 안내합니다.', `
+      <p>시행일 <time datetime="2026-12-14">2026-12-14</time></p>
+      <p>MountainEyes는 회원가입 없이 이용할 수 있으며 개인정보를 직접 수집하지 않습니다.</p>
+      <h2>브라우저에 저장하는 설정</h2>
+      <p>브라우저의 localStorage에는 선택한 언어와 핀으로 고정한 산 정보만 저장합니다. 저장한 설정은 서버로 보내지 않습니다.</p>
+      <h2>위치정보와 날씨</h2>
+      <p>위치 사용을 허용하면 브라우저에서 가까운 산을 추천할 때만 현재 위치를 사용합니다. MountainEyes는 이용자의 위치를 저장하거나 전송하지 않습니다. Open-Meteo에 날씨를 요청할 때는 산의 좌표만 보냅니다.</p>
+      <h2>방문 통계</h2>
+      <p>Cloudflare Web Analytics로 쿠키 없이 방문 통계를 집계합니다.</p>
+      <h2>맞춤 광고</h2>
+      <p>향후 Google AdSense 등 광고 서비스를 도입하면 Google을 포함한 제3자가 쿠키를 사용해 이 사이트와 다른 사이트의 방문 기록에 따라 맞춤 광고를 제공할 수 있습니다. Google의 맞춤 광고는 <a href="https://adssettings.google.com">Google 광고 설정</a>에서 끌 수 있습니다.</p>`)
+
 // sitemap.xml
-const urls = [`${SITE}/`, ...mountains.map((m) => `${SITE}/${m.id}`)]
+const urls = [`${SITE}/`, `${SITE}/about`, `${SITE}/privacy`, ...mountains.map((m) => `${SITE}/${m.id}`)]
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map((u) => `  <url>\n    <loc>${u}</loc>\n    <lastmod>${today}</lastmod>\n  </url>`).join('\n')}

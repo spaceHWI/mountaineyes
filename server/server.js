@@ -137,7 +137,7 @@ if (fs.existsSync(distPath)) {
   app.use(express.static(distPath, { extensions: ['html'] }))
 
   app.get(/.*/, (_, response) => {
-    response.sendFile(path.join(distPath, 'index.html'))
+    response.status(404).sendFile(path.join(distPath, '404.html'))
   })
 } else {
   app.get('/', (_, response) => {

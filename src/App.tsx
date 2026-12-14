@@ -16,6 +16,11 @@ import { getInitialLanguage, getInitialMountainId, getUrlMountainId, isPinnedOnL
 
 const LANGUAGE_OPTIONS = ['ko', 'en'] as const
 
+function pickWorldFeed(id: MountainId) {
+  const candidates = worldPicks.filter((feed) => feed.mountainId === id)
+  return candidates[Math.floor(Math.random() * candidates.length)] ?? worldPicks[0]
+}
+
 function App() {
   const [language, setLanguage] = useState<Language>(getInitialLanguage)
   const [activeMountainId, setActiveMountainId] = useState<MountainId>(getInitialMountainId)
@@ -94,15 +99,10 @@ function App() {
 
   const worldMountainIds = useMemo(() => [...new Set(worldPicks.map((f) => f.mountainId))] as MountainId[], [])
 
-  const [activeWorldMountainId, setActiveWorldMountainId] = useState(() => {
+  const [activeWorldFeed, setActiveWorldFeed] = useState(() => {
     const idx = Math.floor(Math.random() * worldMountainIds.length)
-    return worldMountainIds[idx] ?? 'montblanc'
+    return pickWorldFeed(worldMountainIds[idx] ?? 'montblanc')
   })
-
-  const activeWorldFeed = useMemo(() => {
-    const candidates = worldPicks.filter((f) => f.mountainId === activeWorldMountainId)
-    return candidates[Math.floor(Math.random() * candidates.length)] ?? worldPicks[0]
-  }, [activeWorldMountainId])
 
   const weather = useWeather(activeMountain.lat, activeMountain.lng)
 
@@ -224,8 +224,8 @@ function App() {
               <p className="eyebrow">{copy.worldPickEyebrow}</p>
               <select
                 className="world-picker-select"
-                value={activeWorldMountainId}
-                onChange={(e) => setActiveWorldMountainId(e.target.value as MountainId)}
+                value={activeWorldFeed.mountainId}
+                onChange={(e) => setActiveWorldFeed(pickWorldFeed(e.target.value as MountainId))}
               >
                 {worldMountainIds.map((mId) => {
                   const feed = worldPicks.find((f) => f.mountainId === mId)
@@ -263,6 +263,11 @@ function App() {
             <Icon name="instagram" />
             <span>@spacehwi</span>
           </a>
+          <nav aria-label={language === 'ko' ? '사이트 안내' : 'Site information'}>
+            <a href="/about">{language === 'ko' ? '소개' : 'About'}</a>
+            {' · '}
+            <a href="/privacy">{language === 'ko' ? '개인정보처리방침' : 'Privacy'}</a>
+          </nav>
         </footer>
       </main>
       <DeerEasterEgg />
